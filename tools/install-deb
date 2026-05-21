@@ -58,4 +58,4 @@ case "$artifact" in
   *) install_arg="./$artifact" ;;
 esac
 
-sudo apt-get install --yes "$install_arg"
+sudo apt-get install --yes --allow-downgrades "$install_arg"
