@@ -25,6 +25,7 @@ Future<void> main() async {
             MirrorApp(
               cameraService: FlutterCameraService(diagnostics: diagnostics),
               diagnostics: diagnostics,
+              fullscreenService: fullscreenService,
               settingsStore: FileSettingsStore(),
             ),
           );

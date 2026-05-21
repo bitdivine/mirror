@@ -1,9 +1,12 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../ai/appearance_analysis.dart';
 import '../camera/camera_service.dart';
 import '../diagnostics.dart';
+import '../platform/fullscreen_service.dart';
 import '../settings/settings_store.dart';
 import 'mirrored_camera_preview.dart';
 
@@ -12,6 +15,7 @@ class MirrorScreen extends StatefulWidget {
     required this.cameraService,
     required this.diagnostics,
     required this.appearanceAnalysisService,
+    required this.fullscreenService,
     required this.settingsStore,
     super.key,
   });
@@ -19,6 +23,7 @@ class MirrorScreen extends StatefulWidget {
   final CameraService cameraService;
   final Diagnostics diagnostics;
   final AppearanceAnalysisService appearanceAnalysisService;
+  final FullscreenService fullscreenService;
   final SettingsStore settingsStore;
 
   @override
@@ -30,6 +35,7 @@ class _MirrorScreenState extends State<MirrorScreen>
   MirrorCameraState _cameraState = const MirrorCameraState.starting();
   Future<void>? _cameraStart;
   bool _controlsVisible = false;
+  bool _isFullscreen = true;
   bool _analysisInProgress = false;
   AppearanceAnalysis? _appearanceAnalysis;
   String? _analysisError;
@@ -39,7 +45,47 @@ class _MirrorScreenState extends State<MirrorScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _refreshFullscreenState();
     _startCamera();
+  }
+
+  bool get _handlesEscKey =>
+      Platform.isLinux || Platform.isMacOS || Platform.isWindows;
+
+  Future<void> _refreshFullscreenState() async {
+    final isFullscreen = await widget.fullscreenService.isFullscreen();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _isFullscreen = isFullscreen;
+    });
+  }
+
+  Future<void> _exitFullscreen() async {
+    await widget.fullscreenService.exitFullscreen();
+    await _refreshFullscreenState();
+  }
+
+  Future<void> _toggleFullscreen() async {
+    if (_isFullscreen) {
+      await widget.fullscreenService.exitFullscreen();
+    } else {
+      await widget.fullscreenService.enterFullscreen();
+    }
+    await _refreshFullscreenState();
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (!_handlesEscKey || _cameraState.status != MirrorCameraStatus.ready) {
+      return KeyEventResult.ignored;
+    }
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    _exitFullscreen();
+    return KeyEventResult.handled;
   }
 
   @override
@@ -128,19 +174,24 @@ class _MirrorScreenState extends State<MirrorScreen>
         if (controller == null) {
           return _buildFailure();
         }
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            GestureDetector(
-              key: const ValueKey('mirror-video-surface'),
-              behavior: HitTestBehavior.opaque,
-              onTap: _toggleControls,
-              child: MirroredCameraPreview(controller: controller),
-            ),
-            if (_controlsVisible && _cameraState.cameras.length > 1)
-              _buildCameraSelector(_cameraState),
-            if (_controlsVisible) _buildAnalysisControls(),
-          ],
+        return Focus(
+          autofocus: true,
+          onKeyEvent: _handleKeyEvent,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              GestureDetector(
+                key: const ValueKey('mirror-video-surface'),
+                behavior: HitTestBehavior.opaque,
+                onTap: _toggleControls,
+                child: MirroredCameraPreview(controller: controller),
+              ),
+              if (_controlsVisible && _cameraState.cameras.length > 1)
+                _buildCameraSelector(_cameraState),
+              if (_controlsVisible) _buildAnalysisControls(),
+              if (_controlsVisible) _buildFullscreenToggle(),
+            ],
+          ),
         );
       case MirrorCameraStatus.permissionDenied:
         return const Center(
@@ -364,6 +415,37 @@ class _MirrorScreenState extends State<MirrorScreen>
         );
       },
       child: const Text('Copy analysis'),
+    );
+  }
+
+  Widget _buildFullscreenToggle() {
+    return SafeArea(
+      child: Align(
+        alignment: Alignment.bottomRight,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Semantics(
+            label: _isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen',
+            button: true,
+            child: Material(
+              color: Colors.black.withValues(alpha: 0.6),
+              borderRadius: BorderRadius.circular(8),
+              child: InkWell(
+                key: const ValueKey('fullscreen-toggle-button'),
+                onTap: _toggleFullscreen,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Icon(
+                    _isFullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
