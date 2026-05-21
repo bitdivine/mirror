@@ -88,6 +88,44 @@ void main() {
         await expectLater(service.enterFullscreen(), completes);
       },
     );
+
+    test('exitFullscreen requests edgeToEdge and clears immersive state', () async {
+      final modes = <Object>[];
+      final service = ImmersiveFullscreenService(
+        diagnostics: diagnostics,
+        setEnabledSystemUIMode: (mode) async {
+          modes.add(mode);
+        },
+      );
+
+      await service.enterFullscreen();
+      await service.exitFullscreen();
+
+      expect(modes, hasLength(2));
+      expect(modes.first.toString(), contains('immersiveSticky'));
+      expect(modes.last.toString(), contains('edgeToEdge'));
+      expect(await service.isFullscreen(), isFalse);
+    });
+
+    test('isFullscreen reflects immersive mode after enterFullscreen', () async {
+      final service = ImmersiveFullscreenService(
+        diagnostics: diagnostics,
+        setEnabledSystemUIMode: (mode) async {},
+      );
+
+      expect(await service.isFullscreen(), isFalse);
+      await service.enterFullscreen();
+      expect(await service.isFullscreen(), isTrue);
+    });
+  });
+
+  group('UnsupportedFullscreenService exit and query', () {
+    test('exitFullscreen completes without throwing', () async {
+      const service = UnsupportedFullscreenService(diagnostics: diagnostics);
+
+      await expectLater(service.exitFullscreen(), completes);
+      expect(await service.isFullscreen(), isFalse);
+    });
   });
 }
 
@@ -98,6 +136,12 @@ class _RecordingFullscreenService implements FullscreenService {
   Future<void> enterFullscreen() async {
     enterFullscreenCalls += 1;
   }
+
+  @override
+  Future<void> exitFullscreen() async {}
+
+  @override
+  Future<bool> isFullscreen() async => true;
 }
 
 class _ThrowingFullscreenService implements FullscreenService {
@@ -105,4 +149,10 @@ class _ThrowingFullscreenService implements FullscreenService {
   Future<void> enterFullscreen() async {
     throw StateError('fullscreen unavailable');
   }
+
+  @override
+  Future<void> exitFullscreen() async {}
+
+  @override
+  Future<bool> isFullscreen() async => false;
 }

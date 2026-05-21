@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mirror/ai/appearance_analysis.dart';
 import 'package:mirror/app.dart';
 import 'package:mirror/camera/camera_service.dart';
 import 'package:mirror/diagnostics.dart';
+import 'package:mirror/platform/fullscreen_service.dart';
 import 'package:mirror/settings/settings_store.dart';
 import 'package:mirror/ui/mirrored_camera_preview.dart';
 
@@ -26,6 +28,7 @@ void main() {
       MirrorApp(
         cameraService: cameraService,
         diagnostics: const Diagnostics(appVersion: 'test'),
+        fullscreenService: FakeFullscreenService(),
         settingsStore: FakeSettingsStore(),
       ),
     );
@@ -48,6 +51,7 @@ void main() {
       MirrorApp(
         cameraService: cameraService,
         diagnostics: const Diagnostics(appVersion: 'test'),
+        fullscreenService: FakeFullscreenService(),
         settingsStore: FakeSettingsStore(cameraId: 'back'),
       ),
     );
@@ -69,6 +73,7 @@ void main() {
           ),
         ),
         diagnostics: const Diagnostics(appVersion: 'test'),
+        fullscreenService: FakeFullscreenService(),
         settingsStore: settingsStore,
       ),
     );
@@ -84,6 +89,7 @@ void main() {
           const MirrorCameraState.permissionDenied(),
         ),
         diagnostics: const Diagnostics(appVersion: 'test'),
+        fullscreenService: FakeFullscreenService(),
         settingsStore: FakeSettingsStore(),
       ),
     );
@@ -102,6 +108,7 @@ void main() {
           const MirrorCameraState.cameraUnavailable(),
         ),
         diagnostics: const Diagnostics(appVersion: 'test'),
+        fullscreenService: FakeFullscreenService(),
         settingsStore: FakeSettingsStore(),
       ),
     );
@@ -122,6 +129,7 @@ void main() {
       MirrorApp(
         cameraService: cameraService,
         diagnostics: const Diagnostics(appVersion: 'test'),
+        fullscreenService: FakeFullscreenService(),
         settingsStore: FakeSettingsStore(),
       ),
     );
@@ -149,6 +157,7 @@ void main() {
       MirrorApp(
         cameraService: cameraService,
         diagnostics: const Diagnostics(appVersion: 'test'),
+        fullscreenService: FakeFullscreenService(),
         settingsStore: FakeSettingsStore(),
       ),
     );
@@ -177,6 +186,7 @@ void main() {
       MirrorApp(
         cameraService: cameraService,
         diagnostics: const Diagnostics(appVersion: 'test'),
+        fullscreenService: FakeFullscreenService(),
         settingsStore: FakeSettingsStore(),
       ),
     );
@@ -207,6 +217,7 @@ void main() {
       MirrorApp(
         cameraService: cameraService,
         diagnostics: const Diagnostics(appVersion: 'test'),
+        fullscreenService: FakeFullscreenService(),
         settingsStore: settingsStore,
       ),
     );
@@ -242,6 +253,7 @@ void main() {
         ),
         diagnostics: const Diagnostics(appVersion: 'test'),
         appearanceAnalysisService: appearanceAnalysisService,
+        fullscreenService: FakeFullscreenService(),
         settingsStore: settingsStore,
       ),
     );
@@ -293,6 +305,91 @@ void main() {
     expect(find.textContaining('senior'), findsWidgets);
   });
 
+  testWidgets('exits fullscreen when Esc is pressed on desktop', (tester) async {
+    final fullscreenService = FakeFullscreenService();
+
+    await tester.pumpWidget(
+      MirrorApp(
+        cameraService: FakeCameraService(
+          MirrorCameraState.ready(
+            FakeMirrorCameraController(),
+            selectedCameraId: 'front',
+            cameras: const [frontCamera],
+          ),
+        ),
+        diagnostics: const Diagnostics(appVersion: 'test'),
+        fullscreenService: fullscreenService,
+        settingsStore: FakeSettingsStore(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(fullscreenService.exitFullscreenCalls, 1);
+  });
+
+  testWidgets('shows fullscreen toggle in overlay at bottom right', (tester) async {
+    final fullscreenService = FakeFullscreenService();
+
+    await tester.pumpWidget(
+      MirrorApp(
+        cameraService: FakeCameraService(
+          MirrorCameraState.ready(
+            FakeMirrorCameraController(),
+            selectedCameraId: 'front',
+            cameras: const [frontCamera],
+          ),
+        ),
+        diagnostics: const Diagnostics(appVersion: 'test'),
+        fullscreenService: fullscreenService,
+        settingsStore: FakeSettingsStore(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('fullscreen-toggle-button')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('mirror-video-surface')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('fullscreen-toggle-button')), findsOneWidget);
+    expect(find.byIcon(Icons.fullscreen_exit), findsOneWidget);
+  });
+
+  testWidgets('tapping fullscreen toggle exits fullscreen without hiding overlay',
+      (tester) async {
+    final fullscreenService = FakeFullscreenService();
+
+    await tester.pumpWidget(
+      MirrorApp(
+        cameraService: FakeCameraService(
+          MirrorCameraState.ready(
+            FakeMirrorCameraController(),
+            selectedCameraId: 'front',
+            cameras: const [frontCamera],
+          ),
+        ),
+        diagnostics: const Diagnostics(appVersion: 'test'),
+        fullscreenService: fullscreenService,
+        settingsStore: FakeSettingsStore(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('mirror-video-surface')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('fullscreen-toggle-button')));
+    await tester.pumpAndSettle();
+
+    expect(fullscreenService.exitFullscreenCalls, 1);
+    expect(find.byKey(const ValueKey('fullscreen-toggle-button')), findsOneWidget);
+    expect(find.byIcon(Icons.fullscreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('analyze-appearance-button')), findsOneWidget);
+  });
+
   testWidgets('mirrored preview applies horizontal transform', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -318,6 +415,29 @@ void main() {
     expect(find.byType(Transform), findsNothing);
     expect(find.text('camera-preview'), findsOneWidget);
   });
+}
+
+class FakeFullscreenService implements FullscreenService {
+  FakeFullscreenService({this.fullscreen = true});
+
+  bool fullscreen;
+  int enterFullscreenCalls = 0;
+  int exitFullscreenCalls = 0;
+
+  @override
+  Future<void> enterFullscreen() async {
+    enterFullscreenCalls += 1;
+    fullscreen = true;
+  }
+
+  @override
+  Future<void> exitFullscreen() async {
+    exitFullscreenCalls += 1;
+    fullscreen = false;
+  }
+
+  @override
+  Future<bool> isFullscreen() async => fullscreen;
 }
 
 class FakeCameraService implements CameraService {
