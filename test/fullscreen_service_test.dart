@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mirror/diagnostics.dart';
 import 'package:mirror/main.dart' show runMirror;
@@ -107,6 +109,21 @@ void main() {
       expect(await service.isFullscreen(), isFalse);
     });
 
+    test('exitFullscreen emits false on fullscreenChanges', () async {
+      final service = ImmersiveFullscreenService(
+        diagnostics: diagnostics,
+        setEnabledSystemUIMode: (mode) async {},
+      );
+      final expectation = expectLater(
+        service.fullscreenChanges,
+        emitsInOrder([true, false]),
+      );
+
+      await service.enterFullscreen();
+      await service.exitFullscreen();
+      await expectation;
+    });
+
     test('isFullscreen reflects immersive mode after enterFullscreen', () async {
       final service = ImmersiveFullscreenService(
         diagnostics: diagnostics,
@@ -133,6 +150,9 @@ class _RecordingFullscreenService implements FullscreenService {
   int enterFullscreenCalls = 0;
 
   @override
+  Stream<bool> get fullscreenChanges => const Stream<bool>.empty();
+
+  @override
   Future<void> enterFullscreen() async {
     enterFullscreenCalls += 1;
   }
@@ -145,6 +165,9 @@ class _RecordingFullscreenService implements FullscreenService {
 }
 
 class _ThrowingFullscreenService implements FullscreenService {
+  @override
+  Stream<bool> get fullscreenChanges => const Stream<bool>.empty();
+
   @override
   Future<void> enterFullscreen() async {
     throw StateError('fullscreen unavailable');

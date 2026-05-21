@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -390,6 +391,38 @@ void main() {
     expect(find.byKey(const ValueKey('analyze-appearance-button')), findsOneWidget);
   });
 
+  testWidgets('updates fullscreen toggle icon after Esc exits fullscreen',
+      (tester) async {
+    final fullscreenService = FakeFullscreenService();
+
+    await tester.pumpWidget(
+      MirrorApp(
+        cameraService: FakeCameraService(
+          MirrorCameraState.ready(
+            FakeMirrorCameraController(),
+            selectedCameraId: 'front',
+            cameras: const [frontCamera],
+          ),
+        ),
+        diagnostics: const Diagnostics(appVersion: 'test'),
+        fullscreenService: fullscreenService,
+        settingsStore: FakeSettingsStore(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('mirror-video-surface')));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.fullscreen_exit), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(fullscreenService.exitFullscreenCalls, 1);
+    expect(find.byIcon(Icons.fullscreen), findsOneWidget);
+    expect(find.byIcon(Icons.fullscreen_exit), findsNothing);
+  });
+
   testWidgets('mirrored preview applies horizontal transform', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -418,22 +451,34 @@ void main() {
 }
 
 class FakeFullscreenService implements FullscreenService {
-  FakeFullscreenService({this.fullscreen = true});
+  FakeFullscreenService({this.fullscreen = true})
+      : _controller = StreamController<bool>.broadcast() {
+    _controller.add(fullscreen);
+  }
 
   bool fullscreen;
   int enterFullscreenCalls = 0;
   int exitFullscreenCalls = 0;
+  final StreamController<bool> _controller;
+
+  @override
+  Stream<bool> get fullscreenChanges => _controller.stream;
+
+  void _setFullscreen(bool value) {
+    fullscreen = value;
+    _controller.add(value);
+  }
 
   @override
   Future<void> enterFullscreen() async {
     enterFullscreenCalls += 1;
-    fullscreen = true;
+    _setFullscreen(true);
   }
 
   @override
   Future<void> exitFullscreen() async {
     exitFullscreenCalls += 1;
-    fullscreen = false;
+    _setFullscreen(false);
   }
 
   @override
