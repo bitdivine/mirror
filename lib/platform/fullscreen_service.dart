@@ -6,14 +6,10 @@ import 'package:window_manager/window_manager.dart';
 import '../diagnostics.dart';
 
 /// Cross-platform contract for putting the Mirror app into fullscreen at
-/// startup.
+/// startup and toggling presentation after launch.
 ///
 /// The Flutter UI layer MUST NOT call platform fullscreen APIs directly; it
 /// MUST go through this service (DD-SRS-F-FBD.6).
-///
-/// Implementations are expected to be invoked exactly once per app launch,
-/// from `main()` before `runApp(MirrorApp)` (DD-SRS-F-FBD.5,
-/// DD-SRS-F-FBD.15).
 abstract class FullscreenService {
   /// Puts the current native surface into fullscreen for the current
   /// platform.
@@ -22,12 +18,16 @@ abstract class FullscreenService {
   /// logged via [Diagnostics] and the future completes normally.
   Future<void> enterFullscreen();
 
-  /// Returns the fullscreen service appropriate for the current platform.
+  /// Leaves fullscreen for the current platform (DD-SRS-F-FBD-ESC.1).
   ///
-  /// Desktop platforms (Linux, macOS, Windows) get a window-based
-  /// implementation. Mobile platforms (Android, iOS) get an immersive system
-  /// UI implementation. Anything else gets a no-op implementation that only
-  /// logs.
+  /// MUST NOT throw on unsupported platforms (DD-SRS-F-FBD-ESC.4).
+  Future<void> exitFullscreen();
+
+  /// Reports whether the app is currently in fullscreen presentation
+  /// (DD-SRS-F-FBD-FTI.1).
+  Future<bool> isFullscreen();
+
+  /// Returns the fullscreen service appropriate for the current platform.
   factory FullscreenService.forCurrentPlatform({
     required Diagnostics diagnostics,
   }) {
@@ -64,6 +64,27 @@ class WindowFullscreenService implements FullscreenService {
       diagnostics.logFullscreenFailed(error, stackTrace);
     }
   }
+
+  @override
+  Future<void> exitFullscreen() async {
+    try {
+      await _windowManager.ensureInitialized();
+      await _windowManager.setFullScreen(false);
+    } catch (error, stackTrace) {
+      diagnostics.logFullscreenFailed(error, stackTrace);
+    }
+  }
+
+  @override
+  Future<bool> isFullscreen() async {
+    try {
+      await _windowManager.ensureInitialized();
+      return _windowManager.isFullScreen();
+    } catch (error, stackTrace) {
+      diagnostics.logFullscreenFailed(error, stackTrace);
+      return false;
+    }
+  }
 }
 
 /// Mobile implementation of [FullscreenService].
@@ -79,16 +100,31 @@ class ImmersiveFullscreenService implements FullscreenService {
 
   final Diagnostics diagnostics;
   final Future<void> Function(SystemUiMode mode) _setEnabledSystemUIMode;
+  bool _immersive = false;
 
   @override
   Future<void> enterFullscreen() async {
     try {
       await _setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      _immersive = true;
       diagnostics.logFullscreenApplied();
     } catch (error, stackTrace) {
       diagnostics.logFullscreenFailed(error, stackTrace);
     }
   }
+
+  @override
+  Future<void> exitFullscreen() async {
+    try {
+      await _setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      _immersive = false;
+    } catch (error, stackTrace) {
+      diagnostics.logFullscreenFailed(error, stackTrace);
+    }
+  }
+
+  @override
+  Future<bool> isFullscreen() async => _immersive;
 }
 
 /// Fallback implementation for platforms where programmatic fullscreen is
@@ -103,4 +139,10 @@ class UnsupportedFullscreenService implements FullscreenService {
   Future<void> enterFullscreen() async {
     diagnostics.logFullscreenUnsupported();
   }
+
+  @override
+  Future<void> exitFullscreen() async {}
+
+  @override
+  Future<bool> isFullscreen() async => false;
 }
