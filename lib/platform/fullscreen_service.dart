@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
@@ -11,6 +12,9 @@ import '../diagnostics.dart';
 /// The Flutter UI layer MUST NOT call platform fullscreen APIs directly; it
 /// MUST go through this service (DD-SRS-F-FBD.6).
 abstract class FullscreenService {
+  /// Emits the current fullscreen state whenever it changes.
+  Stream<bool> get fullscreenChanges;
+
   /// Puts the current native surface into fullscreen for the current
   /// platform.
   ///
@@ -45,20 +49,37 @@ abstract class FullscreenService {
 ///
 /// Uses the `window_manager` plugin to put the main app window into
 /// fullscreen on Linux, macOS, and Windows (DD-SRS-F-FBD.7).
-class WindowFullscreenService implements FullscreenService {
+class WindowFullscreenService with WindowListener implements FullscreenService {
   WindowFullscreenService({
     required this.diagnostics,
     WindowManager? windowManagerOverride,
-  }) : _windowManager = windowManagerOverride ?? windowManager;
+  }) : _windowManager = windowManagerOverride ?? windowManager {
+    _windowManager.addListener(this);
+  }
 
   final Diagnostics diagnostics;
   final WindowManager _windowManager;
+  bool _fullscreen = false;
+  final StreamController<bool> _fullscreenController =
+      StreamController<bool>.broadcast();
+
+  @override
+  Stream<bool> get fullscreenChanges => _fullscreenController.stream;
+
+  void _setFullscreen(bool value) {
+    if (_fullscreen == value) {
+      return;
+    }
+    _fullscreen = value;
+    _fullscreenController.add(value);
+  }
 
   @override
   Future<void> enterFullscreen() async {
     try {
       await _windowManager.ensureInitialized();
       await _windowManager.setFullScreen(true);
+      _setFullscreen(true);
       diagnostics.logFullscreenApplied();
     } catch (error, stackTrace) {
       diagnostics.logFullscreenFailed(error, stackTrace);
@@ -70,20 +91,23 @@ class WindowFullscreenService implements FullscreenService {
     try {
       await _windowManager.ensureInitialized();
       await _windowManager.setFullScreen(false);
+      _setFullscreen(false);
     } catch (error, stackTrace) {
       diagnostics.logFullscreenFailed(error, stackTrace);
     }
   }
 
   @override
-  Future<bool> isFullscreen() async {
-    try {
-      await _windowManager.ensureInitialized();
-      return _windowManager.isFullScreen();
-    } catch (error, stackTrace) {
-      diagnostics.logFullscreenFailed(error, stackTrace);
-      return false;
-    }
+  Future<bool> isFullscreen() async => _fullscreen;
+
+  @override
+  void onWindowEnterFullScreen() {
+    _setFullscreen(true);
+  }
+
+  @override
+  void onWindowLeaveFullScreen() {
+    _setFullscreen(false);
   }
 }
 
@@ -101,12 +125,25 @@ class ImmersiveFullscreenService implements FullscreenService {
   final Diagnostics diagnostics;
   final Future<void> Function(SystemUiMode mode) _setEnabledSystemUIMode;
   bool _immersive = false;
+  final StreamController<bool> _fullscreenController =
+      StreamController<bool>.broadcast();
+
+  @override
+  Stream<bool> get fullscreenChanges => _fullscreenController.stream;
+
+  void _setImmersive(bool value) {
+    if (_immersive == value) {
+      return;
+    }
+    _immersive = value;
+    _fullscreenController.add(value);
+  }
 
   @override
   Future<void> enterFullscreen() async {
     try {
       await _setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-      _immersive = true;
+      _setImmersive(true);
       diagnostics.logFullscreenApplied();
     } catch (error, stackTrace) {
       diagnostics.logFullscreenFailed(error, stackTrace);
@@ -117,7 +154,7 @@ class ImmersiveFullscreenService implements FullscreenService {
   Future<void> exitFullscreen() async {
     try {
       await _setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-      _immersive = false;
+      _setImmersive(false);
     } catch (error, stackTrace) {
       diagnostics.logFullscreenFailed(error, stackTrace);
     }
@@ -134,6 +171,9 @@ class UnsupportedFullscreenService implements FullscreenService {
   const UnsupportedFullscreenService({required this.diagnostics});
 
   final Diagnostics diagnostics;
+
+  @override
+  Stream<bool> get fullscreenChanges => const Stream<bool>.empty();
 
   @override
   Future<void> enterFullscreen() async {

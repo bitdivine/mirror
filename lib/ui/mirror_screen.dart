@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
@@ -40,11 +41,21 @@ class _MirrorScreenState extends State<MirrorScreen>
   AppearanceAnalysis? _appearanceAnalysis;
   String? _analysisError;
   String? _analysisSavedPath;
+  StreamSubscription<bool>? _fullscreenSubscription;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _fullscreenSubscription =
+        widget.fullscreenService.fullscreenChanges.listen((isFullscreen) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _isFullscreen = isFullscreen;
+      });
+    });
     _refreshFullscreenState();
     _startCamera();
   }
@@ -90,6 +101,7 @@ class _MirrorScreenState extends State<MirrorScreen>
 
   @override
   void dispose() {
+    _fullscreenSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     widget.cameraService.stop();
     super.dispose();
