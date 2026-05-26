@@ -306,7 +306,8 @@ void main() {
     expect(find.textContaining('senior'), findsWidgets);
   });
 
-  testWidgets('exits fullscreen when Esc is pressed on desktop', (tester) async {
+  testWidgets('exits fullscreen when Esc is pressed on desktop',
+      (tester) async {
     final fullscreenService = FakeFullscreenService();
 
     await tester.pumpWidget(
@@ -331,7 +332,8 @@ void main() {
     expect(fullscreenService.exitFullscreenCalls, 1);
   });
 
-  testWidgets('shows fullscreen toggle in overlay at bottom right', (tester) async {
+  testWidgets('shows fullscreen toggle in overlay at bottom right',
+      (tester) async {
     final fullscreenService = FakeFullscreenService();
 
     await tester.pumpWidget(
@@ -350,16 +352,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('fullscreen-toggle-button')), findsNothing);
+    expect(
+        find.byKey(const ValueKey('fullscreen-toggle-button')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('mirror-video-surface')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('fullscreen-toggle-button')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('fullscreen-toggle-button')), findsOneWidget);
     expect(find.byIcon(Icons.fullscreen_exit), findsOneWidget);
   });
 
-  testWidgets('tapping fullscreen toggle exits fullscreen without hiding overlay',
+  testWidgets(
+      'tapping fullscreen toggle exits fullscreen without hiding overlay',
       (tester) async {
     final fullscreenService = FakeFullscreenService();
 
@@ -386,9 +391,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(fullscreenService.exitFullscreenCalls, 1);
-    expect(find.byKey(const ValueKey('fullscreen-toggle-button')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('fullscreen-toggle-button')), findsOneWidget);
     expect(find.byIcon(Icons.fullscreen), findsOneWidget);
-    expect(find.byKey(const ValueKey('analyze-appearance-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('analyze-appearance-button')),
+        findsOneWidget);
   });
 
   testWidgets('updates fullscreen toggle icon after Esc exits fullscreen',

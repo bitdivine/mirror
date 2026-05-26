@@ -91,7 +91,8 @@ void main() {
       },
     );
 
-    test('exitFullscreen requests edgeToEdge and clears immersive state', () async {
+    test('exitFullscreen requests edgeToEdge and clears immersive state',
+        () async {
       final modes = <Object>[];
       final service = ImmersiveFullscreenService(
         diagnostics: diagnostics,
@@ -124,7 +125,8 @@ void main() {
       await expectation;
     });
 
-    test('isFullscreen reflects immersive mode after enterFullscreen', () async {
+    test('isFullscreen reflects immersive mode after enterFullscreen',
+        () async {
       final service = ImmersiveFullscreenService(
         diagnostics: diagnostics,
         setEnabledSystemUIMode: (mode) async {},
